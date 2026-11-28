@@ -1,0 +1,27 @@
+{
+    "$schema": "https://www.krakend.io/schema/v3.0/krakend.json",
+    "version": 4,
+    "debug_endpoint": true,
+    "echo_endpoint": true,
+    "endpoints": [
+        {
+            "endpoint": "/v1/test/{id}",
+            "backend": [
+                {
+                    "@comment": "Connect KrakenD to KrakenD itself as backend!",
+                    "host": [
+                        "https://jsonplaceholder.typicode.com"
+                    ],
+                    "url_pattern": "/posts/{id}"
+                },
+                {
+                    "@comment": "Connect KrakenD to KrakenD itself as backend!",
+                    "host": [
+                        "https://jsonplaceholder.typicode.com"
+                    ],
+                    "url_pattern": "/todos/{id}"
+                }
+            ]
+        }
+    ]
+}
