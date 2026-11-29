@@ -3,7 +3,10 @@ services:
   krakend:
     image: krakend:watch
     volumes:
-      - ".:/etc/krakend"
+      - "krakend.json:/etc/krakend"
     ports:
       - "8080:8080"
     command: [ "run", "-dc", "krakend.json" ]
+
+volumes:
+  krakend.json: 
