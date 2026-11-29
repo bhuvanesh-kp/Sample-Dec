@@ -5,7 +5,28 @@
     "echo_endpoint": true,
     "endpoints": [
         {
-            "endpoint": "/v1/test/{id}",
+            "endpoint": "/v1/test",
+            "method": "GET",
+            "input_query_strings": [
+                "items",
+                "page"
+            ],
+            "input_headers": [
+                "User-Agent",
+                "Accept"
+            ],
+            "backend": [
+                {
+                    "@comment": "Connect KrakenD to Application at port 3000",
+                    "host": [
+                        "http://localhost:3000"
+                    ],
+                    "url_pattern": "/job"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v2/test2/{id}",
             "backend": [
                 {
                     "@comment": "Connect KrakenD to KrakenD itself as backend!",
