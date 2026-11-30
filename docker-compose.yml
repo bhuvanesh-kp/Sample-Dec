@@ -7,6 +7,8 @@ services:
     ports:
       - "8080:8080"
     command: [ "run", "-dc", "krakend.json" ]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
 volumes:
   KrakenD: 
