@@ -1,8 +1,9 @@
 package main
 
 import (
-	"math/rand"
+	"encoding/json"
 	"fmt"
+	"math/rand"
 	"net/http"
 
 	chi "github.com/go-chi/chi/v5"
@@ -12,16 +13,25 @@ import (
 func main() {
 	r := chi.NewRouter()
 	fmt.Println("Sample application is starting...")
+
 	r.Use(middleware.Logger)
+	
 	r.Get("/", HandleHomePage)
 	r.Get("/job", HandlerToAddJob)
-	http.ListenAndServe(":3000", r)
+
 	fmt.Println("Application started at port 3000.")
+	http.ListenAndServe(":3000", r)
 }
 
 func HandlerToAddJob(w http.ResponseWriter, r *http.Request){
 	fmt.Println("Requested to get the job in DB")
-	w.Write([]byte(fmt.Sprintf("job created and this is the jobId : %v", rand.Intn(1000000))))
+	data := map[string]any{
+		"status": "success",
+		"message": fmt.Sprintf("job created and this is the jobId : %v", rand.Intn(1000000)),
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(data)
 }
 
 func HandleHomePage(w http.ResponseWriter, r *http.Request){
