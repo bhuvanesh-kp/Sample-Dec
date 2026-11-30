@@ -26,3 +26,26 @@
     2. Create a server to connect the users by using reverse proxy.
     3. Redirect the requests to the API Gateway.
     4. Here the request from API gateway to handle request to load balancer.
+
+###### Current blocker and how it is solved:
+1. The current blocker is when defining the **backend** endpoint to connect to application which is defined as previously like 
+```
+"host": ["http://localhost:3000"]
+```
+2. The issue is when hitting the endpoint **http://localhost:8080/v1/test** is returns status 500
+3. This is due to docker container use the _i.p: 172.18.0.1_ , this for communication with in docker network
+4. This is overcomed by defining
+```
+extra_host:  
+```
+inside service properties and redifining the backend endpoint as   
+```
+"host": ["http://host.docker.internal:3000"]
+```
+
+**NOTE** : When the application is also containeized we can avoid this approach. 
+
+#### Task_2 / Problem_2  
+1. Now need a load balancer for the application.  
+The basic open source idea to use is:  
+    * NGINX
