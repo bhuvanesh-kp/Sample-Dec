@@ -3,12 +3,31 @@ services:
   krakend:
     image: krakend:watch
     volumes:
-      - "./KrakenD:/etc/krakend"
+      - "./krakenD:/etc/krakend"
     ports:
       - "8080:8080"
     command: [ "run", "-dc", "krakend.json" ]
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  haproxy:
+    image: haproxy:3.5.0
+    container_name: haproxy
+    restart: unless-stopped
+    ports:
+      - "80:80"        # HTTP traffic
+      - "443:443"      # HTTPS traffic (if configured)
+      - "8404:8404"    # Stats dashboard
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0   # Allow non-root to bind port 80/443
+    healthcheck:
+      test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 volumes:
   KrakenD: 
+  haproxy: 
