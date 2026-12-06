@@ -48,4 +48,10 @@ inside service properties and redifining the backend endpoint as
 #### Task_2 / Problem_2  
 1. Now need a load balancer for the application.  
 The basic open source idea to use is:  
+    * HAProxy
     * NGINX
+
+##### Current plan:
+1. Add docker compose service for HAproxy 
+2. Understand and add config properties for HAproxy
+3. Try to see various posibility for reverse proxy, blocking other incomming request other that from API gateway and configure outgoing request to accept from load balancer to application. 
