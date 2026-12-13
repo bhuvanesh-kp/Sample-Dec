@@ -45,7 +45,7 @@ inside service properties and redifining the backend endpoint as
 
 **NOTE** : When the application is also containeized we can avoid this approach. 
 
-#### Task_2 / Problem_2  
+#### Task_2 / Problem_2  [Hold for time being]
 1. Now need a load balancer for the application.  
 The basic open source idea to use is:  
     * HAProxy
@@ -55,3 +55,14 @@ The basic open source idea to use is:
 1. Add docker compose service for HAproxy 
 2. Understand and add config properties for HAproxy
 3. Try to see various posibility for reverse proxy, blocking other incomming request other that from API gateway and configure outgoing request to accept from load balancer to application. 
+
+#### Task 3:
+1. Initial idea is to create a API for the applications for GET, POST, PUT, DELETE.
+2. Add the logic for scheduler.
+3. Add the logic for Worker service.
+
+#### Task_1 / Problem_1
+1. What is the architecute for the current application, need a HRD diagram to follow it.
+
+##### Current Idea:
+1. Instead of looking for the best DB, suitable type, ... We will be following the current plan mentioned in [Ref_Document](Distributed job scheduler_ open-source architecture and LLD.md) so lets build it and then optimise it.
