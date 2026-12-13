@@ -65,4 +65,4 @@ The basic open source idea to use is:
 1. What is the architecute for the current application, need a HRD diagram to follow it.
 
 ##### Current Idea:
-1. Instead of looking for the best DB, suitable type, ... We will be following the current plan mentioned in [Ref_Document](Distributed job scheduler_ open-source architecture and LLD.md) so lets build it and then optimise it.
+1. Instead of looking for the best DB, suitable type, ... We will be following the current plan mentioned in [design.md](design.md) so lets build it and then optimise it.
