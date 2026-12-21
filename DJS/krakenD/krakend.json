@@ -5,22 +5,25 @@
     "echo_endpoint": true,
     "endpoints": [
         {
-            "endpoint": "/v1/test",
+            "endpoint": "/v1/healthz",
             "method": "GET",
-            "input_query_strings": [
-                "items",
-                "page"
-            ],
-            "input_headers": [
-                "User-Agent",
-                "Accept"
-            ],
             "backend": [
                 {
-                    "@comment": "Connect KrakenD to Application at port 3000",
-                    "host": [
-                        "http://host.docker.internal:3000"
-                    ],
+                    "@comment": "Gateway -> load balancer -> API health check",
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/healthz"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v1/test",
+            "method": "GET",
+            "input_query_strings": ["items", "page"],
+            "input_headers": ["User-Agent", "Accept"],
+            "backend": [
+                {
+                    "@comment": "Gateway -> load balancer -> API (placeholder until phase 1)",
+                    "host": ["http://haproxy:80"],
                     "url_pattern": "/job",
                     "extra_config": {
                         "backend/http/client": {
@@ -34,17 +37,12 @@
             "endpoint": "/v2/test2/{id}",
             "backend": [
                 {
-                    "@comment": "Connect KrakenD to KrakenD itself as backend!",
-                    "host": [
-                        "https://jsonplaceholder.typicode.com"
-                    ],
+                    "@comment": "Example of aggregating two upstreams",
+                    "host": ["https://jsonplaceholder.typicode.com"],
                     "url_pattern": "/posts/{id}"
                 },
                 {
-                    "@comment": "Connect KrakenD to KrakenD itself as backend!",
-                    "host": [
-                        "https://jsonplaceholder.typicode.com"
-                    ],
+                    "host": ["https://jsonplaceholder.typicode.com"],
                     "url_pattern": "/todos/{id}"
                 }
             ]

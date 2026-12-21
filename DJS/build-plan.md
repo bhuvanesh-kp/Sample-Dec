@@ -8,18 +8,18 @@
 
 ---
 
-## 1. Status at time of writing
+## 1. Status
 
-Treat this as the "day 0" snapshot. Update it when a phase completes.
+Update this section when a phase completes.
 
 - [x] `design.md` written (AWS → open-source mapping, per-service low-level design, suggested build order).
-- [x] Go module `design-scheduler` created (Go 1.25.5, `github.com/go-chi/chi/v5 v5.5.0`).
-- [x] `main.go` placeholder only: `GET /` and `GET /job` return a random id — **no DB, no real logic**.
-- [x] `docker-compose.yml` runs KrakenD (8080) + HAProxy (80/443/8404) only.
-- [x] KrakenD routes `/v1/test` → `http://host.docker.internal:3000/job` (temporary hack).
-- [x] HAProxy backends are placeholders (`app1`/`app2`); default backend denies with 403.
-- [ ] No Postgres, NATS, Valkey, scheduler, reaper, or worker yet.
-- [ ] No tests, migrations, dashboards, or K8s manifests yet.
+- [x] Go module `design-scheduler` created (Go 1.25.5, `chi` v5.5.0, `pgx/v5` v5.13.0).
+- [x] **Phase 0 complete** (2026-12-21): `cmd/api` with `/healthz`, shared `internal/{config,store,telemetry}`, migrations, Dockerfile, and Compose stack.
+- [x] Compose now runs Postgres 16, NATS (JetStream), Valkey, API, HAProxy and KrakenD; `host.docker.internal` hack removed.
+- [x] Schema applied: `jobs`, `executions`, `schema_migrations`, and the three partial indexes.
+- [x] Edge path verified: API `:3000` → HAProxy `:80` → KrakenD `:8080`; `/healthz` returns 200 on all three.
+- [ ] Scheduler, reaper, worker, tests, dashboards and K8s manifests do not exist yet.
+- [ ] **Next up: Phase 1 — Job API.**
 
 ---
 
@@ -29,7 +29,7 @@ These were explicitly agreed. Do not re-litigate them without updating this file
 
 | Decision | Choice | Notes |
 | --- | --- | --- |
-| Edge / gateway | **Keep KrakenD + HAProxy** | Already in the repo and working. Traefik + Keycloak are a Phase 7 swap-in, not a blocker. |
+| Edge / gateway | **Keep KrakenD + HAProxy** | Flow is KrakenD `:8080` → HAProxy `:80` → API `:3000`. Uses the official `krakend:3.0.7` image (config version 4); Traefik + Keycloak are a Phase 7 swap-in. |
 | First deploy target | **Docker Compose** | Verify the full lifecycle locally; port to k3s/Kubernetes in Phase 7. |
 | Language | **Go for all services** | API, scheduler, reaper, worker. One module, shared `internal/` packages. |
 | Source of truth | **PostgreSQL 16** | Queue messages carry only execution ids. Nothing else is authoritative. |
@@ -50,7 +50,7 @@ These were explicitly agreed. Do not re-litigate them without updating this file
 | Schema | Postgres 16 + `golang-migrate` SQL | `db/migrations` |
 | Queue | NATS JetStream: `JOBS` (subject `jobs.run`, WorkQueue, 2m dedupe), durable pull consumer `workers` (explicit ack, AckWait 30s, MaxDeliver 5), `DLQ` stream | `deploy/compose`, later `deploy/k8s` |
 | Edge | KrakenD (`krakenD/krakend.json`) + HAProxy (`haproxy/haproxy.cfg`) | existing folders |
-| Local infra | Docker Compose | `deploy/compose/docker-compose.yml` (replace/extend root `docker-compose.yml`) |
+| Local infra | Docker Compose | Root `docker-compose.yml` (Phase 0 decision; move to `deploy/compose/` only if a restructure happens) |
 | Observability | Prometheus + Grafana + Loki + Alertmanager; JSON logs with `execution_id`/`job_id` | `internal/telemetry`, `deploy/grafana` |
 | Prod (later) | k3s/K8s, CloudNativePG, NATS 3-node StatefulSet, KEDA, OpenTofu | `deploy/k8s` |
 
@@ -109,15 +109,17 @@ PENDING → ENQUEUED → RUNNING → SUCCEEDED
 
 Each phase is independently verifiable. **Do not start a later phase before its predecessor's milestone passes.**
 
-### Phase 0 — Foundation
+### Phase 0 — Foundation ✅ complete
 
-- [ ] Move/keep entrypoints under `cmd/`; delete or replace flat `main.go`.
-- [ ] Extend Compose with `postgres:16`, NATS with JetStream enabled, and Valkey.
-- [ ] Containerize the Go API image; point KrakenD backend and HAProxy backend at the API service (remove `host.docker.internal`).
-- [ ] Add migrations from `design.md` §3.2: `jobs`, `executions`, unique `(job_id, scheduled_at)`, three partial indexes.
-- [ ] Add `internal/store` pgx pool, env config, `/healthz`, structured JSON logger with `execution_id`/`job_id` context.
+- [x] Move/keep entrypoints under `cmd/`; delete or replace flat `main.go`.
+- [x] Extend Compose with `postgres:16`, NATS with JetStream enabled, and Valkey.
+- [x] Containerize the Go API image; point KrakenD backend and HAProxy backend at the API service (remove `host.docker.internal`).
+- [x] Add migrations from `design.md` §3.2: `jobs`, `executions`, unique `(job_id, scheduled_at)`, three partial indexes.
+- [x] Add `internal/store` pgx pool, env config, `/healthz`, structured JSON logger with `execution_id`/`job_id` context.
 
 **Milestone:** `docker compose up` → all infra healthy, migrations applied, `GET /healthz` → 200 through KrakenD/HAProxy.
+
+**Verified 2026-12-21:** `docker compose up -d --build` brought up all seven services; `migrate` exited 0; `psql \dt` showed `jobs`, `executions`, `schema_migrations` with all indexes; `/healthz` returned `{"status":"ok","db":"ok"}` on `:3000`, `:80` and `:8080/v1/healthz`; API logs are JSON with `request_id`.
 
 ### Phase 1 — Job API *(build this first)*
 
@@ -192,7 +194,7 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 
 1. Open this file and tick any completed boxes in §1 and §5.
 2. Find the **first phase with unchecked items** — that is the current phase. Do not skip ahead.
-3. Run `docker compose -f deploy/compose/docker-compose.yml up` (or the root compose file until Phase 0 moves it) and confirm the previous phase's milestone still passes.
+3. Run `docker compose up` from `DJS/` (root `docker-compose.yml`) and confirm the previous phase's milestone still passes.
 4. Read the relevant `design.md` section (§3.1–§3.8, §4) for full SQL and edge cases before coding.
 5. Update §1 status when a phase completes, and append any new decisions to §2.
 
@@ -212,3 +214,14 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 | Consumer AckWait / MaxDeliver | 30s / 5 |
 | Headline SLO metric | `scheduler_dispatch_lag_seconds` (p99 > 5s for 5m alerts) |
 | Idempotency header | `X-Execution-Id: <execution_id>` |
+
+---
+
+## 8. Local environment notes (WSL)
+
+Encountered while completing Phase 0; keep these in mind when resuming.
+
+- The system `go` is **1.18**, but `go.mod` requires **1.25.5**. Use a Go 1.25.x toolchain for local builds, or just build through Docker (`docker compose up --build`), which uses `golang:1.25-alpine`.
+- The `docker compose` CLI plugin is **not installed**; use a standalone Compose v2 binary (v2.40.3 worked) if the plugin is still missing.
+- Docker Desktop's Windows credential helper (`credsStore: desktop.exe` in `~/.docker/config.json`) breaks image pulls in WSL. Temporarily remove the `credsStore` key (back up the file first) when pulling new images.
+- The deprecated `devopsfaith/krakend` image rejects config `version: 4`; the official `krakend:3.0.7` image works.

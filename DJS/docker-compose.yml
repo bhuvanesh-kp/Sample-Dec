@@ -1,33 +1,113 @@
-version: "3"
+name: djs
+
 services:
-  krakend:
-    image: krakend:watch
-    volumes:
-      - "./krakenD:/etc/krakend"
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: djs
+      POSTGRES_PASSWORD: djs
+      POSTGRES_DB: djs
     ports:
-      - "8080:8080"
-    command: [ "run", "-dc", "krakend.json" ]
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U djs -d djs"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  migrate:
+    image: migrate/migrate:v4.17.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./db/migrations:/migrations:ro
+    command:
+      - "-path"
+      - "/migrations"
+      - "-database"
+      - "postgres://djs:djs@postgres:5432/djs?sslmode=disable"
+      - "-verbose"
+      - "up"
+    restart: "no"
+
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      HTTP_ADDR: ":3000"
+      DATABASE_URL: "postgres://djs:djs@postgres:5432/djs?sslmode=disable"
+      LOG_LEVEL: "info"
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
 
   haproxy:
-    image: haproxy:3.5.0
-    container_name: haproxy
-    restart: unless-stopped
+    image: haproxy:3.5-alpine
     ports:
-      - "80:80"        # HTTP traffic
-      - "443:443"      # HTTPS traffic (if configured)
-      - "8404:8404"    # Stats dashboard
+      - "80:80"
+      - "8404:8404"
     volumes:
-      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
-    sysctls:
-      - net.ipv4.ip_unprivileged_port_start=0   # Allow non-root to bind port 80/443
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      api:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "haproxy", "-c", "-f", "/usr/local/etc/haproxy/haproxy.cfg"]
       interval: 30s
       timeout: 5s
       retries: 3
 
+  krakend:
+    image: krakend:3.0.7
+    volumes:
+      - ./krakenD:/etc/krakend
+    ports:
+      - "8080:8080"
+    command: ["run", "-dc", "krakend.json"]
+    depends_on:
+      haproxy:
+        condition: service_healthy
+
 volumes:
-  KrakenD: 
-  haproxy: 
+  postgres_data:
+  nats_data:
+  valkey_data:
