@@ -9,13 +9,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
 	"design-scheduler/internal/config"
 	"design-scheduler/internal/store"
 	"design-scheduler/internal/telemetry"
-
-	chi "github.com/go-chi/chi/v5"
 )
 
 func main() {
@@ -29,15 +28,22 @@ func main() {
 	}
 	defer st.Close()
 
+	api := &api{store: st, logger: logger}
+
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.Recoverer)
 	r.Use(telemetry.RequestLogger(logger))
 
 	r.Get("/healthz", healthHandler(st, logger))
-	// TODO(phase-1): replace these placeholders with the real Job API.
-	r.Get("/", homeHandler)
-	r.Get("/job", jobHandler)
+	r.Route("/v1/jobs", func(r chi.Router) {
+		r.Post("/", api.createJob)
+		r.Get("/{id}", api.getJob)
+		r.Get("/{id}/executions", api.listExecutions)
+		r.Post("/{id}/pause", api.pauseJob)
+		r.Post("/{id}/resume", api.resumeJob)
+		r.Delete("/{id}", api.deleteJob)
+	})
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

@@ -7,43 +7,92 @@
         {
             "endpoint": "/v1/healthz",
             "method": "GET",
+            "output_encoding": "no-op",
             "backend": [
                 {
                     "@comment": "Gateway -> load balancer -> API health check",
                     "host": ["http://haproxy:80"],
-                    "url_pattern": "/healthz"
+                    "url_pattern": "/healthz",
+                    "encoding": "no-op"
                 }
             ]
         },
         {
-            "endpoint": "/v1/test",
-            "method": "GET",
-            "input_query_strings": ["items", "page"],
-            "input_headers": ["User-Agent", "Accept"],
+            "endpoint": "/v1/jobs",
+            "method": "POST",
+            "input_headers": ["X-User-Id", "Content-Type"],
+            "output_encoding": "no-op",
             "backend": [
                 {
-                    "@comment": "Gateway -> load balancer -> API (placeholder until phase 1)",
                     "host": ["http://haproxy:80"],
-                    "url_pattern": "/job",
-                    "extra_config": {
-                        "backend/http/client": {
-                            "send_body_on_redirect": true
-                        }
-                    }
+                    "url_pattern": "/v1/jobs",
+                    "encoding": "no-op"
                 }
             ]
         },
         {
-            "endpoint": "/v2/test2/{id}",
+            "endpoint": "/v1/jobs/{id}",
+            "method": "GET",
+            "input_headers": ["X-User-Id"],
+            "output_encoding": "no-op",
             "backend": [
                 {
-                    "@comment": "Example of aggregating two upstreams",
-                    "host": ["https://jsonplaceholder.typicode.com"],
-                    "url_pattern": "/posts/{id}"
-                },
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/v1/jobs/{id}",
+                    "encoding": "no-op"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v1/jobs/{id}/executions",
+            "method": "GET",
+            "input_headers": ["X-User-Id"],
+            "input_query_strings": ["limit", "cursor_at", "cursor_id"],
+            "output_encoding": "no-op",
+            "backend": [
                 {
-                    "host": ["https://jsonplaceholder.typicode.com"],
-                    "url_pattern": "/todos/{id}"
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/v1/jobs/{id}/executions",
+                    "encoding": "no-op"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v1/jobs/{id}/pause",
+            "method": "POST",
+            "input_headers": ["X-User-Id"],
+            "output_encoding": "no-op",
+            "backend": [
+                {
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/v1/jobs/{id}/pause",
+                    "encoding": "no-op"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v1/jobs/{id}/resume",
+            "method": "POST",
+            "input_headers": ["X-User-Id"],
+            "output_encoding": "no-op",
+            "backend": [
+                {
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/v1/jobs/{id}/resume",
+                    "encoding": "no-op"
+                }
+            ]
+        },
+        {
+            "endpoint": "/v1/jobs/{id}",
+            "method": "DELETE",
+            "input_headers": ["X-User-Id"],
+            "output_encoding": "no-op",
+            "backend": [
+                {
+                    "host": ["http://haproxy:80"],
+                    "url_pattern": "/v1/jobs/{id}",
+                    "encoding": "no-op"
                 }
             ]
         }

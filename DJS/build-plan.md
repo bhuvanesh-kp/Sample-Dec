@@ -15,11 +15,13 @@ Update this section when a phase completes.
 - [x] `design.md` written (AWS → open-source mapping, per-service low-level design, suggested build order).
 - [x] Go module `design-scheduler` created (Go 1.25.5, `chi` v5.5.0, `pgx/v5` v5.13.0).
 - [x] **Phase 0 complete** (2026-12-21): `cmd/api` with `/healthz`, shared `internal/{config,store,telemetry}`, migrations, Dockerfile, and Compose stack.
+- [x] **Phase 1 complete** (2026-12-23): full Job API in `cmd/api`, `internal/model`, `internal/store/jobs.go`, plus KrakenD routes and `tzdata` in the image.
 - [x] Compose now runs Postgres 16, NATS (JetStream), Valkey, API, HAProxy and KrakenD; `host.docker.internal` hack removed.
 - [x] Schema applied: `jobs`, `executions`, `schema_migrations`, and the three partial indexes.
-- [x] Edge path verified: API `:3000` → HAProxy `:80` → KrakenD `:8080`; `/healthz` returns 200 on all three.
-- [ ] Scheduler, reaper, worker, tests, dashboards and K8s manifests do not exist yet.
-- [ ] **Next up: Phase 1 — Job API.**
+- [x] Edge path verified: API `:3000` → HAProxy `:80` → KrakenD `:8080`; `/healthz` and `/v1/jobs*` work on all three.
+- [x] `EXECUTION_STATUS` now includes `CANCELLED` for pending/enqueued runs cancelled by `DELETE /v1/jobs/{id}` (no migration needed; no `CHECK` constraint on the column).
+- [ ] Scheduler, reaper, worker, dashboards and K8s manifests do not exist yet.
+- [ ] **Next up: Phase 2 — Scheduler + queue + reaper.**
 
 ---
 
@@ -102,6 +104,7 @@ PENDING → ENQUEUED → RUNNING → SUCCEEDED
               │          └─ error → PENDING (backoff) → … → DEAD → DLQ
               └─ lease expired → PENDING (or DEAD if attempts exhausted)
 ```
+`DELETE /v1/jobs/{id}` sets `jobs.status='DELETED'` and moves `PENDING`/`ENQUEUED` executions to `CANCELLED`.
 
 ---
 
@@ -121,15 +124,17 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 
 **Verified 2026-12-21:** `docker compose up -d --build` brought up all seven services; `migrate` exited 0; `psql \dt` showed `jobs`, `executions`, `schema_migrations` with all indexes; `/healthz` returned `{"status":"ok","db":"ok"}` on `:3000`, `:80` and `:8080/v1/healthz`; API logs are JSON with `request_id`.
 
-### Phase 1 — Job API *(build this first)*
+### Phase 1 — Job API ✅ complete
 
-- [ ] `POST /v1/jobs` (ONE_TIME with `run_at`, or CRON with `cron`+`tz`), validate cron and reject past `run_at`.
-- [ ] Single transaction: insert `jobs` row + first `PENDING` `executions` row at next fire time; idempotency conflict returns existing job.
-- [ ] `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/executions` (cursor-paginated).
-- [ ] `POST /v1/jobs/{id}/pause`, `/resume`, `DELETE` (soft delete + cancel pending executions).
-- [ ] Dev auth: read `X-User-Id` header (KrakenD can inject a default for now).
+- [x] `POST /v1/jobs` (ONE_TIME with `run_at`, or CRON with `cron`+`tz`), validate cron and reject past `run_at`.
+- [x] Single transaction: insert `jobs` row + first `PENDING` `executions` row at next fire time; idempotency conflict returns existing job.
+- [x] `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/executions` (cursor-paginated).
+- [x] `POST /v1/jobs/{id}/pause`, `/resume`, `DELETE` (soft delete + cancel pending executions).
+- [x] Dev auth: read `X-User-Id` header (KrakenD can inject a default for now).
 
 **Milestone:** create a one-time job → exactly one `PENDING` execution; replay same idempotency key → same job id; pause/delete behave as specified.
+
+**Verified 2026-12-23:** `go test ./...` passes; end-to-end checks through KrakenD → HAProxy → API confirmed 201 create, one `PENDING` execution, idempotent 200 replay with no duplicate row, pause/resume (409 on double pause), delete → 204 with `CANCELLED` executions and 404 on subsequent GET, timezone-aware CRON (`America/New_York` 08:30 → `13:30Z`), 400 on past `run_at`, 401 on missing `X-User-Id`, and structured JSON logs with `job_id`/`execution_id`/`user_id`/`request_id`.
 
 ### Phase 2 — Scheduler + queue + reaper
 

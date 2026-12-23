@@ -13,6 +13,7 @@ const (
 	keyExecutionID contextKey = iota
 	keyJobID
 	keyRequestID
+	keyUserID
 )
 
 // NewLogger returns a JSON logger writing to stdout so every log line can be
@@ -46,9 +47,13 @@ func WithRequestID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, keyRequestID, id)
 }
 
+func WithUserID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, keyUserID, id)
+}
+
 // Logger returns a logger enriched with any ids present in ctx.
 func Logger(ctx context.Context, base *slog.Logger) *slog.Logger {
-	attrs := make([]any, 0, 3)
+	attrs := make([]any, 0, 4)
 	if v, ok := ctx.Value(keyExecutionID).(string); ok && v != "" {
 		attrs = append(attrs, "execution_id", v)
 	}
@@ -57,6 +62,9 @@ func Logger(ctx context.Context, base *slog.Logger) *slog.Logger {
 	}
 	if v, ok := ctx.Value(keyRequestID).(string); ok && v != "" {
 		attrs = append(attrs, "request_id", v)
+	}
+	if v, ok := ctx.Value(keyUserID).(string); ok && v != "" {
+		attrs = append(attrs, "user_id", v)
 	}
 	if len(attrs) == 0 {
 		return base

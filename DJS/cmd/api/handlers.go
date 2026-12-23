@@ -32,23 +32,12 @@ func healthHandler(st *store.Store, logger *slog.Logger) http.HandlerFunc {
 	}
 }
 
-// TODO(phase-1): replaced by GET /v1/jobs/{id}.
-func homeHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("Return contents for home page."))
-}
-
-// TODO(phase-1): replaced by POST /v1/jobs.
-func jobHandler(w http.ResponseWriter, r *http.Request) {
-	data := map[string]any{
-		"status":  "success",
-		"message": "job created (placeholder — real API arrives in phase 1)",
-	}
-	writeJSON(w, http.StatusOK, data)
-}
-
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]any{"error": message})
 }

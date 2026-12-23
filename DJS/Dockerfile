@@ -7,7 +7,7 @@ COPY internal/ ./internal/
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/api ./cmd/api
 
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/api /usr/local/bin/api
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/api"]
