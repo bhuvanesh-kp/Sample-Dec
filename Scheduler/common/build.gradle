@@ -8,4 +8,7 @@ dependencies {
 	api 'org.springframework:spring-context'
 	api 'org.slf4j:slf4j-api'
 	implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
+
+	// Optional: NatsAutoConfiguration activates only in services that ship jnats (scheduler, worker).
+	compileOnly 'io.nats:jnats:2.20.5'
 }

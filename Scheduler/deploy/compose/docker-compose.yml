@@ -82,7 +82,7 @@ services:
     restart: unless-stopped
     environment:
       JAVA_OPTS: ${JAVA_OPTS:-}
-      MANAGEMENT_SERVER_PORT: "9090"
+      SERVER_PORT: "9090"
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
@@ -111,7 +111,7 @@ services:
     restart: unless-stopped
     environment:
       JAVA_OPTS: ${JAVA_OPTS:-}
-      MANAGEMENT_SERVER_PORT: "9090"
+      SERVER_PORT: "9090"
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
