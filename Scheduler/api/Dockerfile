@@ -7,8 +7,6 @@ COPY api/build.gradle api/build.gradle
 COPY scheduler/build.gradle scheduler/build.gradle
 COPY worker/build.gradle worker/build.gradle
 
-RUN gradle --no-daemon :api:dependencies || true
-
 COPY common common
 COPY api api
 COPY db db
@@ -18,7 +16,11 @@ RUN gradle --no-daemon :api:bootJar -x test
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
-RUN useradd -r -u 10001 appuser
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -r -u 10001 appuser
+
 COPY --from=build /workspace/api/build/libs/*.jar /app/app.jar
 COPY db/migrations /app/db/migrations
 

@@ -1,5 +1,6 @@
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
 
 spring:
   application:
@@ -12,6 +13,18 @@ spring:
     enabled: ${FLYWAY_ENABLED:true}
     locations: ${FLYWAY_LOCATIONS:filesystem:db/migrations}
 
+app:
+  instance-id: ${INSTANCE_ID:}
+  nats:
+    url: ${NATS_URL:nats://localhost:4222}
+  pool:
+    maximum-pool-size: ${DB_POOL_MAX_SIZE:16}
+    minimum-idle: ${DB_POOL_MIN_IDLE:2}
+    connection-timeout-ms: ${DB_POOL_CONNECTION_TIMEOUT_MS:10000}
+    idle-timeout-ms: ${DB_POOL_IDLE_TIMEOUT_MS:600000}
+    max-lifetime-ms: ${DB_POOL_MAX_LIFETIME_MS:1800000}
+    leak-detection-threshold-ms: ${DB_POOL_LEAK_DETECTION_THRESHOLD_MS:0}
+
 management:
   endpoints:
     web:
@@ -21,6 +34,7 @@ management:
     health:
       probes:
         enabled: true
+      show-details: ${HEALTH_SHOW_DETAILS:never}
 
 logging:
   level:

@@ -3,6 +3,7 @@ name: scheduler
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-djs}
       POSTGRES_USER: ${POSTGRES_USER:-djs}
@@ -20,6 +21,7 @@ services:
 
   nats:
     image: nats:2.11-alpine
+    restart: unless-stopped
     command: ["-js", "-sd", "/data", "-m", "8222"]
     ports:
       - "${NATS_CLIENT_PORT:-4222}:4222"
@@ -35,6 +37,7 @@ services:
 
   valkey:
     image: valkey/valkey:8-alpine
+    restart: unless-stopped
     ports:
       - "${VALKEY_PORT:-6379}:6379"
     volumes:
@@ -49,11 +52,15 @@ services:
     build:
       context: ../..
       dockerfile: api/Dockerfile
+    restart: unless-stopped
     environment:
+      JAVA_OPTS: ${JAVA_OPTS:-}
       SERVER_PORT: "8080"
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-16}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       FLYWAY_ENABLED: "true"
       FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-filesystem:/app/db/migrations}
     ports:
@@ -62,23 +69,27 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/healthz >/dev/null"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 30s
 
   scheduler:
     build:
       context: ../..
       dockerfile: scheduler/Dockerfile
+    restart: unless-stopped
     environment:
+      JAVA_OPTS: ${JAVA_OPTS:-}
+      MANAGEMENT_SERVER_PORT: "9090"
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-16}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       NATS_URL: ${NATS_URL:-nats://nats:4222}
       FLYWAY_ENABLED: "false"
-      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-filesystem:/app/db/migrations}
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,15 +97,26 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9090/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   worker:
     build:
       context: ../..
       dockerfile: worker/Dockerfile
+    restart: unless-stopped
     environment:
+      JAVA_OPTS: ${JAVA_OPTS:-}
+      MANAGEMENT_SERVER_PORT: "9090"
       DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
       DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-16}
+      DB_POOL_MIN_IDLE: ${DB_POOL_MIN_IDLE:-2}
       NATS_URL: ${NATS_URL:-nats://nats:4222}
     depends_on:
       postgres:
@@ -103,6 +125,12 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9090/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
 volumes:
   postgres_data:

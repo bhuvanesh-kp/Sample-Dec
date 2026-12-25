@@ -1,8 +1,12 @@
+server:
+  port: -1
+  shutdown: graceful
+
 spring:
   application:
     name: worker
   main:
-    web-application-type: none
+    web-application-type: servlet
     keep-alive: true
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/djs}
@@ -12,8 +16,28 @@ spring:
     enabled: false
 
 app:
+  instance-id: ${INSTANCE_ID:}
   nats:
     url: ${NATS_URL:nats://localhost:4222}
+  pool:
+    maximum-pool-size: ${DB_POOL_MAX_SIZE:16}
+    minimum-idle: ${DB_POOL_MIN_IDLE:2}
+    connection-timeout-ms: ${DB_POOL_CONNECTION_TIMEOUT_MS:10000}
+    idle-timeout-ms: ${DB_POOL_IDLE_TIMEOUT_MS:600000}
+    max-lifetime-ms: ${DB_POOL_MAX_LIFETIME_MS:1800000}
+    leak-detection-threshold-ms: ${DB_POOL_LEAK_DETECTION_THRESHOLD_MS:0}
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9090}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
 
 logging:
   level:
