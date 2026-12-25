@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: worker
+  main:
+    web-application-type: none
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/djs}
+    username: ${DATABASE_USERNAME:djs}
+    password: ${DATABASE_PASSWORD:djs}
+  flyway:
+    enabled: false
+
+app:
+  nats:
+    url: ${NATS_URL:nats://localhost:4222}
+
+logging:
+  level:
+    root: INFO

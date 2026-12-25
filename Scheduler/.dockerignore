@@ -1,0 +1,12 @@
+.git
+.gradle
+**/.gradle
+**/build
+**/out
+**/.idea
+**/.vscode
+**/*.iml
+deploy
+docs
+README.md
+design.md

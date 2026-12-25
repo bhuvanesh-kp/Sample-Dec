@@ -26,13 +26,13 @@ These are the initial decisions for this track. Do not re-litigate them without 
 
 | Decision | Choice | Notes |
 | --- | --- | --- |
-| Language / framework | **Java 21 + Spring Boot 3** | Use virtual threads where helpful; keep services small and explicit. |
-| Build tool | **Maven** (default) | Gradle is acceptable if preferred; pick one and keep it consistent. |
+| Language / framework | **Java 21 + Spring Boot 4** | Use virtual threads where helpful; keep services small and explicit. |
+| Build tool | **Gradle (multi-module)** | Root Gradle build owns wrapper/config; modules: `common`, `api`, `scheduler`, `worker`. |
 | First deploy target | **Docker Compose** | Verify the full lifecycle locally; port to k3s/Kubernetes in Phase 7. |
 | Source of truth | **PostgreSQL 16** | Queue messages carry only execution ids. Nothing else is authoritative. |
 | Queue | **NATS JetStream** | `JOBS` work queue + `DLQ`, via `jnats`. |
 | Cache | **Valkey/Redis** | Deferred to Phase 7 (rate limit + short idempotency cache). |
-| Edge / gateway | **Traefik (preferred) or keep KrakenD/HAProxy** | Start simple in Compose; add JWT/rate-limit hardening in Phase 7. |
+| Edge / gateway | **Deferred (discuss later)** | Keep Compose focused on core services for now; add gateway/LB in a later pass. |
 | DB access | **Spring JDBC / JdbcTemplate or JOOQ-style SQL** | Use explicit SQL for claim/reaper/lease-critical paths; avoid ORM magic for concurrency-sensitive queries. |
 | Migrations | **Flyway** | SQL migrations in `db/migrations`. |
 | v1 scope | Skip MinIO, Vault, Temporal/River | Per `design.md` trade-offs. Build our own scheduler because it is the product. |
@@ -70,7 +70,8 @@ Scheduler/
   docs/
     build-plan.md         # this file
   design.md               # source design
-  pom.xml                 # parent (if multi-module Maven)
+  build.gradle            # Gradle root config
+  settings.gradle         # Gradle module includes
 ```
 
 > Layout is a starting point. Keep module boundaries aligned with runtime boundaries (API / scheduler / worker).
@@ -106,11 +107,11 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 
 ### Phase 0 — Foundation
 
-- [ ] Create Maven multi-module project (parent + `common`, `api`, `scheduler`, `worker`) with Java 21 / Spring Boot 3.
-- [ ] Add Compose with `postgres:16`, NATS with JetStream enabled, and Valkey.
-- [ ] Containerize the API image; wire a simple edge/reverse proxy to API `:8080` (or chosen port).
-- [ ] Add Flyway migrations from `design.md` §3.2: `jobs`, `executions`, unique `(job_id, scheduled_at)`, three partial indexes.
-- [ ] Add shared DB config/pool, env config, `/healthz` (Actuator or custom), structured JSON logger with `execution_id`/`job_id` MDC fields.
+- [x] Create Gradle multi-module project (`common`, `api`, `scheduler`, `worker`) with Java 21 / Spring Boot 4.
+- [x] Add Compose with `postgres:16`, NATS with JetStream enabled, and Valkey.
+- [ ] Containerize all service images and verify startup wiring (API gateway/load balancer deferred).
+- [x] Add Flyway migration baseline from `design.md` §3.2: `jobs`, `executions`, unique `(job_id, scheduled_at)`, three partial indexes.
+- [ ] Add shared DB config/pool, env config, `/healthz` (Actuator), structured JSON logger with `execution_id`/`job_id` MDC fields.
 
 **Milestone:** `docker compose up` → infra healthy, migrations applied, `GET /healthz` → 200 through the edge.
 

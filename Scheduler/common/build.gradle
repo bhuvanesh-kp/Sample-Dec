@@ -1,0 +1,9 @@
+plugins {
+	id 'java-library'
+}
+
+dependencies {
+	api 'org.springframework:spring-context'
+	api 'com.fasterxml.jackson.core:jackson-databind'
+	api 'org.slf4j:slf4j-api'
+}

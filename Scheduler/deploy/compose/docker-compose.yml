@@ -1,0 +1,110 @@
+name: scheduler
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-djs}
+      POSTGRES_USER: ${POSTGRES_USER:-djs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-djs}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-djs} -d ${POSTGRES_DB:-djs}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "${NATS_CLIENT_PORT:-4222}:4222"
+      - "${NATS_MONITOR_PORT:-8222}:8222"
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "${VALKEY_PORT:-6379}:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: ../..
+      dockerfile: api/Dockerfile
+    environment:
+      SERVER_PORT: "8080"
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      FLYWAY_ENABLED: "true"
+      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-filesystem:/app/db/migrations}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  scheduler:
+    build:
+      context: ../..
+      dockerfile: scheduler/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      FLYWAY_ENABLED: "false"
+      FLYWAY_LOCATIONS: ${FLYWAY_LOCATIONS:-filesystem:/app/db/migrations}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: worker/Dockerfile
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://postgres:5432/djs}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-djs}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-djs}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  nats_data:
+  valkey_data:
