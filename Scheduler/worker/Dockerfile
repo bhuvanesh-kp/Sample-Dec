@@ -1,20 +1,18 @@
-FROM eclipse-temurin:21-jdk AS build
+FROM gradle:9.2.1-jdk21 AS build
 WORKDIR /workspace
 
-COPY gradlew gradlew
-COPY gradle gradle
 COPY settings.gradle build.gradle ./
 COPY common/build.gradle common/build.gradle
 COPY api/build.gradle api/build.gradle
 COPY scheduler/build.gradle scheduler/build.gradle
 COPY worker/build.gradle worker/build.gradle
 
-RUN chmod +x gradlew && ./gradlew --no-daemon :worker:dependencies || true
+RUN gradle --no-daemon :worker:dependencies || true
 
 COPY common common
 COPY worker worker
 
-RUN ./gradlew --no-daemon :worker:bootJar -x test
+RUN gradle --no-daemon :worker:bootJar -x test
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
