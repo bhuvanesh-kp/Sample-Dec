@@ -1,7 +1,0 @@
-.git
-.gitignore
-*.md
-db/
-deploy/
-krakenD/
-haproxy/
