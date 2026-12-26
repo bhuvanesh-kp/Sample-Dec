@@ -11,7 +11,7 @@ The original Go-based reference implementation lives in [`../DJS`](../DJS). This
 
 ## Planned stack
 
-- Java 21 + Spring Boot 3
+- Java 21 + Spring Boot 4
 - PostgreSQL 16 (source of truth)
 - NATS JetStream (execution queue + DLQ)
 - Valkey/Redis (rate limit / idempotency cache, later phase)

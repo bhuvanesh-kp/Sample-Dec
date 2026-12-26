@@ -13,10 +13,12 @@
 Update this section when a phase completes.
 
 - [x] `design.md` adapted for Java/Spring Boot stack in `Scheduler/`.
-- [ ] Project scaffold (Maven/Gradle multi-module or modules) not created yet.
-- [ ] Compose stack not created yet.
-- [ ] Schema/migrations not created yet.
-- [ ] **Next up: Phase 0 — Foundation.**
+- [x] Gradle multi-module scaffold (`common`, `api`, `scheduler`, `worker`).
+- [x] Compose stack (postgres, NATS JetStream, Valkey, api, scheduler, worker) — all healthy on the default Docker context.
+- [x] Schema/migrations (Flyway V1, applied by `api` at startup).
+- [x] **Phase 0 — Foundation** complete (2026-12-25).
+- [x] **Phase 1 — Job API** complete (2026-12-25): `./gradlew :common:test :api:test` green (Testcontainers Postgres 16); milestone verified against Compose.
+- [ ] **Next up: Phase 2 — Scheduler + queue + reaper.**
 
 ---
 
@@ -33,9 +35,16 @@ These are the initial decisions for this track. Do not re-litigate them without 
 | Queue | **NATS JetStream** | `JOBS` work queue + `DLQ`, via `jnats`. |
 | Cache | **Valkey/Redis** | Deferred to Phase 7 (rate limit + short idempotency cache). |
 | Edge / gateway | **Deferred (discuss later)** | Keep Compose focused on core services for now; add gateway/LB in a later pass. |
-| DB access | **Spring JDBC / JdbcTemplate or JOOQ-style SQL** | Use explicit SQL for claim/reaper/lease-critical paths; avoid ORM magic for concurrency-sensitive queries. |
+| DB access | **Spring JDBC (`NamedParameterJdbcTemplate`) with explicit SQL** | Use explicit SQL for claim/reaper/lease-critical paths; avoid ORM magic for concurrency-sensitive queries. JPA / Spring Data JDBC considered and declined (2026-12-25) — see §8. |
 | Migrations | **Flyway** | SQL migrations in `db/migrations`. |
 | v1 scope | Skip MinIO, Vault, Temporal/River | Per `design.md` trade-offs. Build our own scheduler because it is the product. |
+| Local Docker | **Default Docker engine context** (not Docker Desktop) | `docker context use default` before `compose up` and Testcontainers runs. |
+| Scheduler/worker HTTP | **Single port 9090** (`server.port`) for actuator only | No separate `management.server.port`; compose sets `SERVER_PORT=9090`. |
+| NATS connection | Shared `NatsAutoConfiguration` in `common` (active where `jnats` is on the classpath) | Reconnects forever (`connectReconnectOnConnect`). Liveness via Compose healthcheck now, Grafana metrics in Phase 6 — no Spring health indicator. |
+| Cron format | **5-field Unix** (`*/5 * * * *`) + macros (`@hourly`, `@daily`, …) via Spring `CronExpression` | `common/schedule/CronSchedules` prepends a `0` seconds field. Caveat: when both day-of-month and day-of-week are restricted Spring ANDs them (Unix ORs). 6-field input is rejected. |
+| Idempotency | Same `(user_id, idempotency_key)` + same payload → 200 existing job (`created:false`); different payload → **409** | Missing key → server generates a UUID. `run_at` truncated to microseconds before compare/store. |
+| API JSON | snake_case everywhere (`spring.jackson.property-naming-strategy`) | Also how `jobs.target` / `jobs.retry_policy` JSONB is stored. Errors: `{"error", "details"}`. |
+| Executions listing | Newest first, opaque keyset cursor `(scheduled_at, execution_id)` | `?limit=` 1–200 (default 50), `?cursor=` from `next_cursor`. |
 
 ---
 
@@ -43,13 +52,13 @@ These are the initial decisions for this track. Do not re-litigate them without 
 
 | Concern | Component | Build location |
 | --- | --- | --- |
-| API server | Spring Boot 3 (Web, Validation, Actuator) | `api/` |
-| Scheduler + reaper | Spring Boot 3, scheduled loop, `PriorityQueue`, JDBC | `scheduler/` |
-| Worker pool | Spring Boot 3, `jnats` pull consumer, Java `HttpClient`/WebClient | `worker/` |
+| API server | Spring Boot 4 (Web, Validation, Actuator) | `api/` |
+| Scheduler + reaper | Spring Boot 4, scheduled loop, `PriorityQueue`, JDBC | `scheduler/` |
+| Worker pool | Spring Boot 4, `jnats` pull consumer, Java `HttpClient`/WebClient | `worker/` |
 | Shared code | models, DB access, queue client, config, telemetry | `common/` (or shared package) |
 | Schema | Postgres 16 + Flyway SQL | `db/migrations/` |
 | Queue | NATS JetStream: `JOBS` (subject `jobs.run`, WorkQueue, 2m dedupe), durable pull consumer `workers` (explicit ack, AckWait 30s, MaxDeliver 5), `DLQ` stream | `deploy/compose/`, later `deploy/k8s/` |
-| Edge | Traefik / simple reverse proxy for local dev | `deploy/compose/` |
+| Edge | Deferred (§2); Traefik planned in Phase 7 | `deploy/compose/` |
 | Local infra | Docker Compose | `deploy/compose/docker-compose.yml` |
 | Observability | Prometheus + Grafana + Loki + Alertmanager; JSON logs with `execution_id`/`job_id` | `common/telemetry`, `deploy/grafana/` |
 | Prod (later) | k3s/K8s, CloudNativePG, NATS 3-node StatefulSet, KEDA, OpenTofu | `deploy/k8s/` |
@@ -109,19 +118,25 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 
 - [x] Create Gradle multi-module project (`common`, `api`, `scheduler`, `worker`) with Java 21 / Spring Boot 4.
 - [x] Add Compose with `postgres:16`, NATS with JetStream enabled, and Valkey.
-- [ ] Containerize all service images and verify startup wiring (API gateway/load balancer deferred).
+- [x] Containerize all service images and verify startup wiring (API gateway/load balancer deferred).
 - [x] Add Flyway migration baseline from `design.md` §3.2: `jobs`, `executions`, unique `(job_id, scheduled_at)`, three partial indexes.
-- [ ] Add shared DB config/pool, env config, `/healthz` (Actuator), structured JSON logger with `execution_id`/`job_id` MDC fields.
+- [x] Add shared DB config/pool, env config, `/healthz` (Actuator), structured JSON logger with `execution_id`/`job_id` MDC fields.
 
-**Milestone:** `docker compose up` → infra healthy, migrations applied, `GET /healthz` → 200 through the edge.
+**Milestone:** `docker compose up` → infra healthy, migrations applied, `GET :8080/healthz` → 200 (edge deferred per §2).
+
+Follow-ups carried forward (not blocking):
+
+- `/healthz` on scheduler/worker too (move `HealthController` into `common`, report the `db` component specifically).
+- MDC propagation as a standalone component (`MdcTaskDecorator` + virtual-thread executor wrapper + `MdcScope` for NATS handlers) — design when the worker executor is built in Phase 3.
+- `contextLoads` test for `worker`.
 
 ### Phase 1 — Job API
 
-- [ ] `POST /v1/jobs` (ONE_TIME with `run_at`, or CRON with `cron`+`tz`), validate cron and reject past `run_at`.
-- [ ] Single transaction: insert `jobs` row + first `PENDING` `executions` row at next fire time; idempotency conflict returns existing job.
-- [ ] `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/executions` (cursor-paginated).
-- [ ] `POST /v1/jobs/{id}/pause`, `/resume`, `DELETE` (soft delete + cancel pending executions).
-- [ ] Dev auth: read `X-User-Id` header.
+- [x] `POST /v1/jobs` (ONE_TIME with `run_at`, or CRON with `cron`+`tz`), validate cron and reject past `run_at`.
+- [x] Single transaction: insert `jobs` row + first `PENDING` `executions` row at next fire time; idempotency conflict returns existing job (409 if the payload differs).
+- [x] `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/executions` (cursor-paginated).
+- [x] `POST /v1/jobs/{id}/pause`, `/resume`, `DELETE` (soft delete + cancel pending executions).
+- [x] Dev auth: read `X-User-Id` header.
 
 **Milestone:** create a one-time job → exactly one `PENDING` execution; replay same idempotency key → same job id; pause/delete behave as specified.
 
@@ -214,6 +229,17 @@ Each phase is independently verifiable. **Do not start a later phase before its 
 ## 8. Notes for Java/Spring Boot implementation
 
 - Prefer **explicit SQL** (JdbcTemplate / named queries) for claim, lease, reaper, and state-transition updates. These are correctness-critical and should match the design SQL closely.
+- **Why not JPA / `JpaRepository`:**
+  - Idempotent create needs `INSERT … ON CONFLICT DO NOTHING RETURNING`. JPA's `save()` either races or throws an exception that leaves the transaction unusable.
+  - Pause/resume/delete are atomic compare-and-set statements, `UPDATE … WHERE status = :from RETURNING`. JPA's load-modify-save would need a `@Version` column the schema doesn't have.
+  - Phases 2–4 need the claim CTE + `FOR UPDATE SKIP LOCKED` + `UPDATE … RETURNING` (batches of 500), plus the worker claim, heartbeat and reaper lease updates. None of these can be written in JPQL.
+  - Avoid Hibernate's delayed writes, dirty checking and stale cached rows while the scheduler, worker and reaper update the same rows concurrently.
+  - Postgres-specific SQL is used directly: row-value keyset pagination (`(scheduled_at, execution_id) < (?, ?)`) and `CAST(:x AS jsonb)`.
+- **Repository convention:**
+  - One `@Repository` per table under `<module>/store/`.
+  - A `COLUMNS` constant, and a `RowMapper` mapping to a `common/model` record.
+  - `SqlTime` for `timestamptz` ↔ `Instant`.
+  - Methods return `Optional`, a row count, or rows from `RETURNING`. The service decides 404 vs 409.
 - Use **Flyway** migrations with versioned SQL files (`V1__init.sql`, etc.).
 - Use **`@Transactional`** carefully: keep transactions small and avoid holding them across HTTP calls or queue publishes.
 - Use **Spring Boot Actuator + Micrometer** for `/healthz`/health probes and Prometheus metrics.

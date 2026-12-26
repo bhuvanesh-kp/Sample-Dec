@@ -12,6 +12,13 @@ spring:
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     locations: ${FLYWAY_LOCATIONS:filesystem:db/migrations}
+  jackson:
+    # API and JSONB payloads are snake_case (run_at, max_attempts, first_execution, ...).
+    property-naming-strategy: SNAKE_CASE
+  mvc:
+    problemdetails:
+      # Errors use our own {"error", "details"} body (ApiExceptionHandler).
+      enabled: false
 
 app:
   instance-id: ${INSTANCE_ID:}
