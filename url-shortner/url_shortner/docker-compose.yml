@@ -1,0 +1,13 @@
+name: url-shortner
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-}
+      SERVER_PORT: "8080"
+    ports:
+      - "${APP_PORT:-8081}:8080"
