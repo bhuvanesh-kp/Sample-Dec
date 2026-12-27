@@ -11,16 +11,19 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServiceImplTest {
+    private static final String BASE_URL = "https://sho.rt";
+
     private final FakeRepo repo = new FakeRepo();
-    private final ServiceImpl service = new ServiceImpl(repo);
+    private final ServiceImpl service = new ServiceImpl(repo, BASE_URL + "/");
 
     @Test
     void savesUrlForThirtyDaysAndReadsItBack() {
-        String code = service.addNewUrl("https://example.com");
+        String code = addAndGetCode();
 
         assertTrue(code.matches("[0-9A-Za-z]{7}"), code);
         assertEquals(Duration.ofDays(30), repo.lastTtl);
@@ -28,10 +31,15 @@ class ServiceImplTest {
     }
 
     @Test
+    void sameUrlGetsDifferentCodes() {
+        assertNotEquals(addAndGetCode(), addAndGetCode());
+    }
+
+    @Test
     void retriesWhenCodeIsTaken() {
         repo.rejectedInserts = 2;
 
-        String code = service.addNewUrl("https://example.com");
+        String code = addAndGetCode();
 
         assertEquals(3, repo.insertAttempts);
         assertEquals("https://example.com", service.getOriginalUrl(code));
@@ -55,7 +63,7 @@ class ServiceImplTest {
 
     @Test
     void countsEachLookup() {
-        String code = service.addNewUrl("https://example.com");
+        String code = addAndGetCode();
 
         service.getOriginalUrl(code);
         service.getOriginalUrl(code);
@@ -65,10 +73,16 @@ class ServiceImplTest {
 
     @Test
     void lookupSucceedsWhenClickCannotBeRecorded() {
-        String code = service.addNewUrl("https://example.com");
+        String code = addAndGetCode();
         repo.failClicks = true;
 
         assertEquals("https://example.com", service.getOriginalUrl(code));
+    }
+
+    private String addAndGetCode() {
+        String shortUrl = service.addNewUrl("https://example.com");
+        assertTrue(shortUrl.startsWith(BASE_URL + "/"), shortUrl);
+        return shortUrl.substring(BASE_URL.length() + 1);
     }
 
     private static class FakeRepo implements RepoInt {

@@ -12,3 +12,5 @@ server:
 
 app:
   database: cassandra
+  # Start of every short URL; the code is added after it.
+  base-url: http://localhost:8080/v1/api
