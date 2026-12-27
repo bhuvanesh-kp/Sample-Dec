@@ -36,6 +36,16 @@ class ServiceImplTest {
     }
 
     @Test
+    void rejectsAnythingThatIsNotAnHttpUrl() {
+        for (String url : new String[] {null, "", "example.com", "javascript:alert(1)", "https://", "https://a b"}) {
+            ResponseStatusException e =
+                    assertThrows(ResponseStatusException.class, () -> service.addNewUrl(url), url);
+            assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+        }
+        assertEquals(0, repo.insertAttempts);
+    }
+
+    @Test
     void retriesWhenCodeIsTaken() {
         repo.rejectedInserts = 2;
 

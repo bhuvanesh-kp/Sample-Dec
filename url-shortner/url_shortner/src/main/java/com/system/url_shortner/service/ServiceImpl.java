@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigInteger;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -40,6 +42,7 @@ public class ServiceImpl implements ServiceInt{
 
     @Override
     public String addNewUrl(String url) {
+        requireHttpUrl(url);
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             // The random value gives every attempt a different code, even for the same URL.
             String code = hash(url + UUID.randomUUID());
@@ -60,16 +63,27 @@ public class ServiceImpl implements ServiceInt{
         return "";
     }
 
+    private static void requireHttpUrl(String url) {
+        try {
+            URI uri = new URI(url == null ? "" : url);
+            boolean isHttp = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+            if (isHttp && uri.getHost() != null) {
+                return;
+            }
+        } catch (URISyntaxException e) {
+            // Rejected below.
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "url must be a valid http or https URL");
+    }
+
     private void recordClick(String shortUrl) {
         try {
             repo.recordClick(shortUrl);
         } catch (RuntimeException e) {
-            // Losing a click is better than failing the redirect.
             log.warn("Could not record click for {}", shortUrl, e);
         }
     }
 
-    /** Shortens the SHA-256 hash of the input to 7 base62 characters. */
     private static String hash(String input) {
         byte[] digest;
         try {

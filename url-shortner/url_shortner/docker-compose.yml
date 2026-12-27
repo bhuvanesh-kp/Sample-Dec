@@ -10,6 +10,7 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:-}
       SERVER_PORT: "8080"
       SPRING_CASSANDRA_CONTACTPOINTS: cassandra
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:${APP_PORT:-8081}/v1/api}
     ports:
       - "${APP_PORT:-8081}:8080"
     depends_on:
