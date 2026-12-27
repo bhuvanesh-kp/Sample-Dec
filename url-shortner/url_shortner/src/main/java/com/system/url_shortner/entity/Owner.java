@@ -1,14 +1,14 @@
 package com.system.url_shortner.entity;
 
-import jakarta.persistence.*;
 import lombok.NoArgsConstructor;
+import org.springframework.data.cassandra.core.mapping.Table;
 
-@Entity
+import java.util.UUID;
+
 @NoArgsConstructor
+@Table("owner")
 public class Owner {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long userId;
+    private UUID userId;
 
     private String name;
 

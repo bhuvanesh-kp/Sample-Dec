@@ -1,5 +1,11 @@
 spring:
   application:
     name: url_shortner
+  cassandra:
+    contact-points: localhost
+    port: 9042
+    local-datacenter: datacenter1
+    keyspace-name: url_shortner
+
 server:
   port: 8080
